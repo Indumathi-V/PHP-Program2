@@ -1,0 +1,46 @@
+name: PHP Future Value - Build and Test
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout student code
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+
+      - name: Check PHP syntax
+        run: |
+          php -l index.php
+          php -l display_results.php
+          php -l tests/test_future_value.php
+
+      - name: Start PHP web server
+        run: |
+          php -S 127.0.0.1:8080 -t . > /tmp/php-server.log 2>&1 &
+          echo $! > /tmp/php-server.pid
+          for i in {1..20}; do
+            if curl -fsS http://127.0.0.1:8080/index.php > /dev/null; then
+              echo "PHP server is ready"
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Run Future Value test cases
+        env:
+          APP_URL: http://127.0.0.1:8080
+        run: php tests/test_future_value.php
+
+      - name: Show PHP server log if tests fail
+        if: failure()
+        run: cat /tmp/php-server.log
